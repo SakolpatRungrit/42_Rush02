@@ -12,6 +12,7 @@
 #        --no-norm      skip norminette                                        #
 #        --no-leaks     skip valgrind / leaks                                  #
 #        --no-funcs     skip the forbidden-function check                      #
+#        --no-strike    skip the malloc strike (malloc returns NULL) tests     #
 #        --keep         don't run `make fclean` at the end                     #
 #    -v, --verbose      print every test, not only failures                   #
 #    -h, --help         show this help                                         #
@@ -25,6 +26,7 @@ BONUS_LANG=""
 CHECK_NORM=1
 CHECK_LEAKS=1
 CHECK_FUNCS=1
+CHECK_STRIKE=1
 KEEP_BUILD=0
 VERBOSE=0
 TIMEOUT_SEC=5
@@ -39,7 +41,7 @@ else
 	R=""; G=""; Y=""; B=""; C=""; BOLD=""; D=""
 fi
 
-usage() { sed -n '4,18p' "$0" | sed 's/^#  \{0,1\}//; s/ *#$//'; exit 0; }
+usage() { sed -n '4,19p' "$0" | sed 's/^#  \{0,1\}//; s/ *#$//'; exit 0; }
 
 DIR="."
 while [ $# -gt 0 ]; do
@@ -51,6 +53,7 @@ while [ $# -gt 0 ]; do
 		--no-norm)    CHECK_NORM=0 ;;
 		--no-leaks)   CHECK_LEAKS=0 ;;
 		--no-funcs)   CHECK_FUNCS=0 ;;
+		--no-strike)  CHECK_STRIKE=0 ;;
 		--keep)       KEEP_BUILD=1 ;;
 		-v|--verbose) VERBOSE=1 ;;
 		-h|--help)    usage ;;
@@ -269,7 +272,7 @@ printf "  dir: %s\n" "$PWD"
 printf "  bonus syntax: %s   bonus stdin: %s   bonus lang: %s\n" \
 	"$(on $BONUS_SYNTAX)" "$(on $BONUS_STDIN)" \
 	"$([ -n "$BONUS_LANG" ] && printf "${G}%s${D}" "$(basename "$BONUS_LANG")" || printf "${R}off${D}")"
-printf "  norm: %s   leaks: %s   funcs: %s\n" "$(on $CHECK_NORM)" "$(on $CHECK_LEAKS)" "$(on $CHECK_FUNCS)"
+printf "  norm: %s   leaks: %s   funcs: %s   malloc strike: %s\n" "$(on $CHECK_NORM)" "$(on $CHECK_LEAKS)" "$(on $CHECK_FUNCS)" "$(on $CHECK_STRIKE)"
 
 # ================================================================== NORM == #
 
@@ -532,6 +535,225 @@ if [ -n "$BONUS_LANG" ]; then
 	done
 	end_section
 fi
+
+# ========================================================= MALLOC STRIKE == #
+# A tiny library is preloaded into rush-02. It counts every malloc and makes
+# call number N return NULL. For each N the program must not crash, must not
+# leak what it already allocated, and should print an error (or nothing).
+
+section "Malloc strike (malloc #N returns NULL)"
+STRIKE_LIB=""
+if [ "$CHECK_STRIKE" -eq 0 ]; then
+	echo "  skipped (--no-strike)"
+else
+	cat > "$TMP/strike.c" << 'EOF'
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+#ifdef __APPLE__
+# define REAL_MALLOC malloc
+# define REAL_FREE free
+# define MALLOC_NAME strike_malloc
+# define FREE_NAME strike_free
+#else
+void	*__libc_malloc(size_t n);
+void	__libc_free(void *p);
+# define REAL_MALLOC __libc_malloc
+# define REAL_FREE __libc_free
+# define MALLOC_NAME malloc
+# define FREE_NAME free
+#endif
+
+#define TBL 65536
+#define TOMB ((void *)1)
+static void	*g_tbl[TBL];
+static long	g_calls, g_fail_at, g_live;
+static int	g_active, g_overflow;
+
+static long	to_long(const char *s)
+{
+	long	n = 0;
+
+	while (s && *s >= '0' && *s <= '9')
+		n = n * 10 + (*s++ - '0');
+	return (n);
+}
+
+static void	track(void *p, int add)
+{
+	size_t	i = ((uintptr_t)p >> 4) % TBL;
+	size_t	tries = 0;
+
+	while (tries++ < TBL)
+	{
+		if (add && (g_tbl[i] == NULL || g_tbl[i] == TOMB))
+		{
+			g_tbl[i] = p;
+			g_live++;
+			return ;
+		}
+		if (!add && g_tbl[i] == p)
+		{
+			g_tbl[i] = TOMB;
+			g_live--;
+			return ;
+		}
+		if (!add && g_tbl[i] == NULL)
+			return ;
+		i = (i + 1) % TBL;
+	}
+	if (add)
+		g_overflow = 1;
+}
+
+void	*MALLOC_NAME(size_t n)
+{
+	void	*p;
+
+	if (!g_active)
+		return (REAL_MALLOC(n));
+	g_calls++;
+	if (g_fail_at && g_calls == g_fail_at)
+		return (NULL);
+	p = REAL_MALLOC(n);
+	if (p)
+		track(p, 1);
+	return (p);
+}
+
+void	FREE_NAME(void *p)
+{
+	if (p && g_active)
+		track(p, 0);
+	REAL_FREE(p);
+}
+
+static void	put_long(int fd, long n)
+{
+	char	buf[24];
+	int		i = 23;
+
+	if (n < 0)
+	{
+		write(fd, "-1 ", 3);
+		return ;
+	}
+	buf[i] = ' ';
+	do { buf[--i] = '0' + n % 10; n /= 10; } while (n);
+	write(fd, buf + i, 24 - i);
+}
+
+__attribute__((constructor)) static void	strike_init(void)
+{
+	g_fail_at = to_long(getenv("STRIKE_AT"));
+	g_active = 1;
+}
+
+__attribute__((destructor)) static void	strike_fini(void)
+{
+	char	*path = getenv("STRIKE_REPORT");
+	int		fd;
+
+	g_active = 0;
+	if (!path || (fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0)
+		return ;
+	put_long(fd, g_calls);
+	put_long(fd, g_overflow ? -1 : g_live);
+	write(fd, "\n", 1);
+	close(fd);
+}
+
+#ifdef __APPLE__
+__attribute__((used, section("__DATA,__interpose"))) static struct {
+	const void *rep; const void *orig; } g_interpose[] = {
+	{(const void *)strike_malloc, (const void *)malloc},
+	{(const void *)strike_free, (const void *)free}};
+#endif
+EOF
+	if [ "$OS" = "Darwin" ]; then
+		STRIKE_LIB="$TMP/strike.dylib"; PRELOAD_VAR="DYLD_INSERT_LIBRARIES"
+		cc -dynamiclib -o "$STRIKE_LIB" "$TMP/strike.c" 2> "$TMP/strike_cc.log" || STRIKE_LIB=""
+	else
+		STRIKE_LIB="$TMP/strike.so"; PRELOAD_VAR="LD_PRELOAD"
+		cc -shared -fPIC -o "$STRIKE_LIB" "$TMP/strike.c" 2> "$TMP/strike_cc.log" || STRIKE_LIB=""
+	fi
+	[ -z "$STRIKE_LIB" ] && record WARN "could not build the malloc strike library, NOT checked" \
+		"$(head -5 "$TMP/strike_cc.log")"
+fi
+
+# strike_run FAIL_AT args...  -> sets RC, S_CALLS, S_LIVE ($TMP/out holds stdout)
+strike_run() {
+	local at="$1"; shift
+	rm -f "$TMP/strike.rep"
+	{ $TO env "$PRELOAD_VAR=$STRIKE_LIB" STRIKE_AT="$at" STRIKE_REPORT="$TMP/strike.rep" \
+		"$BIN" "$@" < "$STDIN_FILE" > "$TMP/out" 2> "$TMP/err"; RC=$?; } 2>/dev/null
+	S_CALLS=""; S_LIVE=""
+	[ -f "$TMP/strike.rep" ] && read -r S_CALLS S_LIVE < "$TMP/strike.rep"
+}
+
+# strike_scenario LABEL EXPECTED_NORMAL_OUTPUT args...
+strike_scenario() {
+	local label="$1" normal="$2" n total crash got shown=0 bad=0
+	shift 2
+	strike_run 0 "$@"
+	if [ -z "$S_CALLS" ]; then
+		record WARN "$label: no strike report (library not loaded, or crash without strike)"
+		return
+	fi
+	total="$S_CALLS"
+	if [ "$total" -eq 0 ]; then
+		record OK "$label (no malloc used)"
+		return
+	fi
+	[ "$S_LIVE" != "0" ] && [ "$S_LIVE" != "-1" ] && \
+		record KO "$label: $S_LIVE block(s) never freed even without a strike" "$(show_cmd "$@")"
+	n=1
+	while [ "$n" -le "$total" ]; do
+		strike_run "$n" "$@"
+		crash="$(crash_reason)"
+		got="$(cat "$TMP/out")"
+		if [ -n "$crash" ]; then
+			record KO "$label: malloc #$n/$total fails -> $crash" \
+				"$PRELOAD_VAR=$STRIKE_LIB STRIKE_AT=$n $(show_cmd "$@")
+-> a malloc result is used without checking for NULL?"
+		elif [ -n "$S_LIVE" ] && [ "$S_LIVE" -gt 0 ]; then
+			record KO "$label: malloc #$n/$total fails -> $S_LIVE block(s) leaked" \
+				"$PRELOAD_VAR=$STRIKE_LIB STRIKE_AT=$n $(show_cmd "$@")
+-> on this error path, free what was allocated before returning
+output: $(printf '%s\n' "$got" | head -c 120 | cat -e)"
+		elif [ -z "$got" ] || [ "$got" = "Error" ] || [ "$got" = "Dict Error" ] || [ "$got" = "$normal" ] \
+			|| { [ "$BONUS_SYNTAX" -eq 1 ] && [ "$(printf '%s' "$got" | normalize)" = "$normal" ]; }; then
+			record OK "$label: malloc #$n/$total"
+		else
+			record WARN "$label: malloc #$n/$total fails -> odd output" \
+				"$PRELOAD_VAR=$STRIKE_LIB STRIKE_AT=$n $(show_cmd "$@")
+output: $(printf '%s\n' "$got" | head -c 160 | cat -e)
+-> expected Dict Error / Error / nothing, not half an answer"
+		fi
+		n=$((n + 1))
+	done
+	printf "  %s: %d mallocs struck one by one\n" "$label" "$total" >> "$TMP/strike_info"
+}
+
+if [ -n "$STRIKE_LIB" ]; then
+	: > "$TMP/strike_info"
+	strike_scenario "42" "forty two" "$REF" 42
+	strike_scenario "4294967296" "four billion two hundred ninety four million nine hundred sixty seven thousand two hundred ninety six" "$REF" 4294967296
+	strike_scenario "custom dict" "hey everybody ! one" "$D1" 21
+	strike_scenario "Dict Error path" "Dict Error" "$TMP/no40.dict" 42
+	[ -f numbers.dict ] && strike_scenario "one argument" "forty two" 42
+	if [ "$BONUS_STDIN" -eq 1 ]; then
+		STDIN_FILE="$TMP/strike_in"; printf '42\n0\n' > "$STDIN_FILE"
+		strike_scenario "bonus stdin" "$(printf 'forty two\nzero')" "$REF" -
+		STDIN_FILE="/dev/null"
+	fi
+	[ "$VERBOSE" -eq 0 ] && [ "$COL" -gt 0 ] && { printf "\n"; COL=0; }
+	cat "$TMP/strike_info"
+fi
+end_section
 
 # ================================================================= LEAKS == #
 
