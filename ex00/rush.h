@@ -32,8 +32,10 @@ typedef struct s_dict
 
 typedef struct s_out
 {
-	int	print;
-	int	first;
+	const char	*separator;
+	int			print;
+	int			first;
+	int			format_mode;
 }	t_out;
 
 size_t	ft_strlen(const char *s);
@@ -41,6 +43,7 @@ int		ft_equal(const char *a, const char *b);
 int		is_digit(char c);
 char	*skip_zeroes(char *s);
 char	*read_file(const char *path);
+int		read_stdin_line(char **data, size_t *capacity, size_t *length);
 int		load_dict(t_dict *dict, const char *path);
 void	free_dict(t_dict *dict);
 char	*lookup(t_dict *dict, const char *key);
