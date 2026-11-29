@@ -3,14 +3,18 @@
 /*                                                        :::      ::::::::   */
 /*   convert.c                                          :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: nyorsang <marvin@42.fr>                    +#+  +:+       +#+        */
+/*   By: nitichaya <nitichaya@student.42.fr>        +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/28 13:35:27 by nyorsang          #+#    #+#             */
-/*   Updated: 2026/11/28 14:13:12 by nyorsang         ###   ########.fr       */
+/*   Updated: 2026/11/29 13:37:15 by nitichaya        ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "rush.h"
+
+#ifndef EXTENDED_FORMAT
+# define EXTENDED_FORMAT 0
+#endif
 
 unsigned int	group_number(char *number, size_t width)
 {
@@ -24,6 +28,21 @@ unsigned int	group_number(char *number, size_t width)
 		width--;
 	}
 	return (n);
+}
+
+static int	emit_group(t_dict *dict, t_out *out, unsigned int n, size_t left)
+{
+	if (out->format_mode && !out->first)
+	{
+		out->separator = ", ";
+		if (!left && n < 100)
+			out->separator = " and ";
+	}
+	if (!convert_group(dict, n, out))
+		return (0);
+	if (left)
+		return (emit(out, lookup_scale(dict, left)));
+	return (1);
 }
 
 int	convert_groups(t_dict *dict, char *number, t_out *out)
@@ -41,9 +60,7 @@ int	convert_groups(t_dict *dict, char *number, t_out *out)
 		n = group_number(number, width);
 		length -= width;
 		number += width;
-		if (n && !convert_group(dict, n, out))
-			return (0);
-		if (n && length && !emit(out, lookup_scale(dict, length)))
+		if (n && !emit_group(dict, out, n, length))
 			return (0);
 		width = 3;
 	}
@@ -54,8 +71,10 @@ int	convert(t_dict *dict, char *number, int print)
 {
 	t_out	out;
 
+	out.separator = " ";
 	out.print = print;
 	out.first = 1;
+	out.format_mode = EXTENDED_FORMAT;
 	if (number[0] == '0')
 		return (emit(&out, lookup_small(dict, 0)));
 	return (convert_groups(dict, number, &out));
