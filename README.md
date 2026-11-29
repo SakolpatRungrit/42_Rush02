@@ -18,7 +18,28 @@ one million, one thousand and forty-two
 
 ถ้าต้องการรูปแบบปกติ ให้ใช้ `make` แล้วรัน `./rush-02 1001042` จะได้ `one million one thousand forty two`
 
+## อ่านเลขจาก stdin
+
+จากโฟลเดอร์ `ex00` ให้รัน `make` แล้วใช้ `./rush-02 -` พิมพ์เลขหนึ่งตัวต่อบรรทัดแล้วกด Enter โปรแกรมจะแสดงคำอ่านทันที กด Ctrl+D ตอนบรรทัดว่างเพื่อจบ
+
+ส่งเลขหลายบรรทัดผ่าน pipe ได้เหมือนกัน
+
+```sh
+printf '42\n0\n' | ./rush-02 -
+```
+
+```text
+forty two
+zero
+```
+
+ถ้าต้องการใช้ตัวคั่นของ Extended Format ด้วย ให้รัน `make extended` แล้วใช้ `./rush-02-extended -` ทั้งสองโหมดรับพจนานุกรมที่ระบุเองได้ เช่น `./rush-02 custom.dict -`
+
 ## โค้ดที่แก้
+
+### `main.c` และ `read_file.c`
+
+เมื่อเจอ `-` โปรแกรมโหลดพจนานุกรมครั้งเดียว แล้วใช้ `read_stdin_line()` อ่าน stdin ด้วย `read()` จนจบทีละบรรทัด โปรแกรมแปลงบรรทัดนั้นก่อนอ่านบรรทัดถัดไป ถ้ารูปแบบเลขผิดจะแสดง `Error` ถ้าหาคำในพจนานุกรมไม่ครบจะแสดง `Dict Error` แล้วอ่านต่อ [ดู main.c](ex00/main.c) · [ดู read_file.c](ex00/read_file.c)
 
 ### `group.c`
 
