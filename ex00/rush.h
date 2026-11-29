@@ -32,8 +32,10 @@ typedef struct s_dict
 
 typedef struct s_out
 {
-	int	print;
-	int	first;
+	const char	*separator;
+	int			print;
+	int			first;
+	int			use_hyphen;
 }	t_out;
 
 size_t	ft_strlen(const char *s);

@@ -51,9 +51,10 @@ int	emit(t_out *out, const char *word)
 	if (out->print)
 	{
 		if (!out->first)
-			write(1, " ", 1);
+			write(1, out->separator, ft_strlen(out->separator));
 		write(1, word, ft_strlen(word));
 	}
 	out->first = 0;
+	out->separator = " ";
 	return (1);
 }
