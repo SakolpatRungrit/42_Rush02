@@ -1,33 +1,33 @@
 NAME = rush-02
-BONUS_NAME = rush-02-bonus
+EXTENDED_NAME = rush-02-extended
 CC = cc
 CFLAGS = -Wall -Wextra -Werror
 SRCS = main.c utils.c read_file.c dict.c lookup.c group.c convert.c
 OBJS = $(SRCS:.c=.o)
-BONUS_OBJS = $(filter-out convert.o,$(OBJS)) convert_bonus.o
+EXTENDED_OBJS = $(filter-out convert.o,$(OBJS)) convert_extended.o
 
 all: $(NAME)
 
-bonus: $(BONUS_NAME)
+extended: $(EXTENDED_NAME)
 
 $(NAME): $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o $(NAME)
 
-$(BONUS_NAME): $(BONUS_OBJS)
-	$(CC) $(CFLAGS) $(BONUS_OBJS) -o $(BONUS_NAME)
+$(EXTENDED_NAME): $(EXTENDED_OBJS)
+	$(CC) $(CFLAGS) $(EXTENDED_OBJS) -o $(EXTENDED_NAME)
 
 %.o: %.c rush.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-convert_bonus.o: convert.c rush.h
-	$(CC) $(CFLAGS) -DRUSH_BONUS=1 -c $< -o $@
+convert_extended.o: convert.c rush.h
+	$(CC) $(CFLAGS) -DEXTENDED_FORMAT=1 -c $< -o $@
 
 clean:
-	rm -f $(OBJS) convert_bonus.o
+	rm -f $(OBJS) convert_extended.o
 
 fclean: clean
-	rm -f $(NAME) $(BONUS_NAME)
+	rm -f $(NAME) $(EXTENDED_NAME)
 
 re: fclean all
 
-.PHONY: all bonus clean fclean re
+.PHONY: all extended clean fclean re

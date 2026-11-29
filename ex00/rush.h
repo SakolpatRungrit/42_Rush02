@@ -35,7 +35,7 @@ typedef struct s_out
 	const char	*separator;
 	int			print;
 	int			first;
-	int			use_hyphen;
+	int			format_mode;
 }	t_out;
 
 size_t	ft_strlen(const char *s);

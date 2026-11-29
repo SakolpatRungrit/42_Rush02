@@ -3,17 +3,17 @@
 /*                                                        :::      ::::::::   */
 /*   convert.c                                          :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: nyorsang <marvin@42.fr>                    +#+  +:+       +#+        */
+/*   By: nitichaya <nitichaya@student.42.fr>        +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/28 13:35:27 by nyorsang          #+#    #+#             */
-/*   Updated: 2026/11/28 14:13:12 by nyorsang         ###   ########.fr       */
+/*   Updated: 2026/11/29 13:37:15 by nitichaya        ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "rush.h"
 
-#ifndef RUSH_BONUS
-# define RUSH_BONUS 0
+#ifndef EXTENDED_FORMAT
+# define EXTENDED_FORMAT 0
 #endif
 
 unsigned int	group_number(char *number, size_t width)
@@ -32,7 +32,7 @@ unsigned int	group_number(char *number, size_t width)
 
 static int	emit_group(t_dict *dict, t_out *out, unsigned int n, size_t left)
 {
-	if (out->use_hyphen && !out->first)
+	if (out->format_mode && !out->first)
 	{
 		out->separator = ", ";
 		if (!left && n < 100)
@@ -74,7 +74,7 @@ int	convert(t_dict *dict, char *number, int print)
 	out.separator = " ";
 	out.print = print;
 	out.first = 1;
-	out.use_hyphen = RUSH_BONUS;
+	out.format_mode = EXTENDED_FORMAT;
 	if (number[0] == '0')
 		return (emit(&out, lookup_small(dict, 0)));
 	return (convert_groups(dict, number, &out));

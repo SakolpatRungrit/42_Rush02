@@ -20,7 +20,7 @@ static int	convert_tens(t_dict *dict, unsigned int n, t_out *out)
 		return (0);
 	if (n % 10 == 0)
 		return (1);
-	if (out->use_hyphen)
+	if (out->format_mode)
 		out->separator = "-";
 	return (emit(out, lookup_small(dict, n % 10)));
 }
@@ -34,7 +34,7 @@ int	convert_group(t_dict *dict, unsigned int n, t_out *out)
 		if (!emit(out, lookup_small(dict, 100)))
 			return (0);
 		n %= 100;
-		if (n && out->use_hyphen)
+		if (n && out->format_mode)
 			out->separator = " and ";
 	}
 	if (n)
