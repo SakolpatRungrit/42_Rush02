@@ -93,3 +93,28 @@ char	*read_file(const char *path)
 	}
 	return (data);
 }
+
+int	read_stdin_line(char **data, size_t *capacity, size_t *length)
+{
+	char	c;
+	ssize_t	count;
+
+	*length = 0;
+	count = read(STDIN_FILENO, &c, 1);
+	while (count > 0 && c != '\n')
+	{
+		if (*length == *capacity - 1 && !grow(data, capacity, *length))
+			return (-1);
+		(*data)[*length] = c;
+		(*length)++;
+		count = read(STDIN_FILENO, &c, 1);
+	}
+	if (count < 0)
+		return (-1);
+	if (count == 0 && *length == 0)
+		return (0);
+	if (count > 0 && *length && (*data)[*length - 1] == '\r')
+		(*length)--;
+	(*data)[*length] = '\0';
+	return (1);
+}
