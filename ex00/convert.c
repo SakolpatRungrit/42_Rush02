@@ -32,6 +32,8 @@ unsigned int	group_number(char *number, size_t width)
 
 static int	emit_group(t_dict *dict, t_out *out, unsigned int n, size_t left)
 {
+	if (dict->german)
+		return (de_chunk(dict, n, left, out));
 	if (out->format_mode && !out->first)
 	{
 		out->separator = ", ";

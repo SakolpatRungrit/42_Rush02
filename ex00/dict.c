@@ -32,15 +32,17 @@ static int	add_entry(t_dict *dict, char *key, char *value)
 static int	parse_value(t_dict *dict, char *key, char *value)
 {
 	char	*end;
+	int		width;
 
 	while (*value == ' ')
 		value++;
 	end = value;
 	while (*end)
 	{
-		if ((unsigned char)*end < 32 || (unsigned char)*end > 126)
+		width = value_width(end, dict->german);
+		if (!width)
 			return (0);
-		end++;
+		end += width;
 	}
 	while (end > value && end[-1] == ' ')
 		end--;
@@ -82,6 +84,7 @@ int	load_dict(t_dict *dict, const char *path)
 	char	*end;
 
 	dict->head = NULL;
+	dict->german = de_mode(path);
 	dict->data = read_file(path);
 	if (!dict->data)
 		return (0);

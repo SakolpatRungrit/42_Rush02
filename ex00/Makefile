@@ -2,7 +2,8 @@ NAME = rush-02
 EXTENDED_NAME = rush-02-extended
 CC = cc
 CFLAGS = -Wall -Wextra -Werror
-SRCS = main.c utils.c read_file.c dict.c lookup.c group.c convert.c
+SRCS = main.c utils.c read_file.c dict.c lookup.c group.c convert.c \
+	   german.c german_group.c
 OBJS = $(SRCS:.c=.o)
 EXTENDED_OBJS = $(filter-out convert.o,$(OBJS)) convert_extended.o
 

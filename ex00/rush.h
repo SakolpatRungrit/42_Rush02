@@ -28,6 +28,7 @@ typedef struct s_dict
 {
 	char	*data;
 	t_entry	*head;
+	int		german;
 }	t_dict;
 
 typedef struct s_out
@@ -52,5 +53,11 @@ char	*lookup_scale(t_dict *dict, size_t zeroes);
 int		emit(t_out *out, const char *word);
 int		convert(t_dict *dict, char *number, int print);
 int		convert_group(t_dict *dict, unsigned int n, t_out *out);
+
+int		de_mode(const char *path);
+int		value_width(const char *word, int german);
+int		de_piece(t_out *out, const char *word);
+int		de_group(t_dict *dict, unsigned int n, size_t scale, t_out *out);
+int		de_chunk(t_dict *dict, unsigned int n, size_t scale, t_out *out);
 
 #endif
